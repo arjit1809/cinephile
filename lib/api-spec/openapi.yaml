@@ -1,0 +1,394 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: movies
+    description: Movie recommendation operations
+  - name: watchlist
+    description: Watchlist operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /movies/recommend:
+    post:
+      operationId: recommendMovies
+      tags: [movies]
+      summary: Get AI movie recommendations
+      description: Submit a natural language query and get personalized movie recommendations with explanations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecommendMoviesBody"
+      responses:
+        "200":
+          description: List of movie recommendations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecommendMoviesResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /movies/suggestions:
+    get:
+      operationId: getQuerySuggestions
+      tags: [movies]
+      summary: Get example query suggestions
+      description: Returns a curated list of example natural language queries for the UI
+      responses:
+        "200":
+          description: List of query suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuerySuggestionsResponse"
+
+  /movies/genres:
+    get:
+      operationId: getGenres
+      tags: [movies]
+      summary: Get available genres
+      description: Returns all available movie genres in the database
+      responses:
+        "200":
+          description: List of genres
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenresResponse"
+
+  /watchlist:
+    get:
+      operationId: getWatchlist
+      tags: [watchlist]
+      summary: Get all watchlist items
+      responses:
+        "200":
+          description: All watchlist items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistResponse"
+
+    post:
+      operationId: addToWatchlist
+      tags: [watchlist]
+      summary: Add a movie to the watchlist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddToWatchlistBody"
+      responses:
+        "201":
+          description: Added to watchlist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistItem"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Already in watchlist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /watchlist/{id}:
+    patch:
+      operationId: updateWatchlistItem
+      tags: [watchlist]
+      summary: Update watchlist item notes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateWatchlistItemBody"
+      responses:
+        "200":
+          description: Updated watchlist item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistItem"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    delete:
+      operationId: removeFromWatchlist
+      tags: [watchlist]
+      summary: Remove a movie from the watchlist
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Removed from watchlist
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    RecommendMoviesBody:
+      type: object
+      properties:
+        query:
+          type: string
+          description: Natural language query for movie recommendations
+        limit:
+          type: ["integer", "null"]
+          description: Maximum number of recommendations to return (default 8)
+      required:
+        - query
+
+    MovieRecommendation:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        year:
+          type: integer
+        genres:
+          type: array
+          items:
+            type: string
+        director:
+          type: string
+        runtime:
+          type: ["integer", "null"]
+        rating:
+          type: number
+        overview:
+          type: string
+        explanation:
+          type: string
+          description: Personalized explanation of why this movie matches the query
+        posterColor:
+          type: string
+          description: Hex color for the movie poster placeholder
+        matchScore:
+          type: number
+          description: Relevance score 0-1
+      required:
+        - id
+        - title
+        - year
+        - genres
+        - director
+        - rating
+        - overview
+        - explanation
+        - posterColor
+        - matchScore
+
+    RecommendMoviesResponse:
+      type: object
+      properties:
+        movies:
+          type: array
+          items:
+            $ref: "#/components/schemas/MovieRecommendation"
+        query:
+          type: string
+        totalFound:
+          type: integer
+      required:
+        - movies
+        - query
+        - totalFound
+
+    QuerySuggestionsResponse:
+      type: object
+      properties:
+        suggestions:
+          type: array
+          items:
+            type: string
+      required:
+        - suggestions
+
+    GenresResponse:
+      type: object
+      properties:
+        genres:
+          type: array
+          items:
+            type: string
+      required:
+        - genres
+
+    WatchlistItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        movieId:
+          type: integer
+        title:
+          type: string
+        year:
+          type: integer
+        genres:
+          type: array
+          items:
+            type: string
+        director:
+          type: string
+        runtime:
+          type: ["integer", "null"]
+        rating:
+          type: number
+        overview:
+          type: string
+        posterColor:
+          type: string
+        explanation:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        addedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - movieId
+        - title
+        - year
+        - genres
+        - director
+        - rating
+        - overview
+        - posterColor
+        - addedAt
+
+    WatchlistResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WatchlistItem"
+        count:
+          type: integer
+      required:
+        - items
+        - count
+
+    AddToWatchlistBody:
+      type: object
+      properties:
+        movieId:
+          type: integer
+        title:
+          type: string
+        year:
+          type: integer
+        genres:
+          type: array
+          items:
+            type: string
+        director:
+          type: string
+        runtime:
+          type: ["integer", "null"]
+        rating:
+          type: number
+        overview:
+          type: string
+        posterColor:
+          type: string
+        explanation:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+      required:
+        - movieId
+        - title
+        - year
+        - genres
+        - director
+        - rating
+        - overview
+        - posterColor
+
+    UpdateWatchlistItemBody:
+      type: object
+      properties:
+        notes:
+          type: ["string", "null"]
+      required:
+        - notes
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
